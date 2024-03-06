@@ -1,0 +1,31 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.8.34330.188
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "linixify-gui", "linixify-gui.vcxproj", "{B9BC04DD-3183-4107-9697-7EDF68E59D14}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B9BC04DD-3183-4107-9697-7EDF68E59D14}.Debug|x64.ActiveCfg = Debug|x64
+		{B9BC04DD-3183-4107-9697-7EDF68E59D14}.Debug|x64.Build.0 = Debug|x64
+		{B9BC04DD-3183-4107-9697-7EDF68E59D14}.Debug|x86.ActiveCfg = Debug|Win32
+		{B9BC04DD-3183-4107-9697-7EDF68E59D14}.Debug|x86.Build.0 = Debug|Win32
+		{B9BC04DD-3183-4107-9697-7EDF68E59D14}.Release|x64.ActiveCfg = Release|x64
+		{B9BC04DD-3183-4107-9697-7EDF68E59D14}.Release|x64.Build.0 = Release|x64
+		{B9BC04DD-3183-4107-9697-7EDF68E59D14}.Release|x86.ActiveCfg = Release|Win32
+		{B9BC04DD-3183-4107-9697-7EDF68E59D14}.Release|x86.Build.0 = Release|Win32
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {EDC89E74-4C35-4B83-9A41-99AB8C817756}
+	EndGlobalSection
+EndGlobal
