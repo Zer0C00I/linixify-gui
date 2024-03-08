@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Distros>
+	<Link>
+        <Name>Linux Mint 20.3 - Cinnamon Edge kernel (5.13.0-25)</Name>
+        <URL>https://mirrors.layeronline.com/linuxmint/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso</URL>
+    </Link>
+    <Link>
+        <Name>Linux Mint 20.3 - Cinnamon</Name>
+        <URL>https://mirrors.layeronline.com/linuxmint/stable/20.3/linuxmint-20.3-cinnamon-64bit.iso</URL>
+    </Link>
+    <Link>
+        <Name>Linux Mint 20.3 - Mate</Name>
+        <URL>https://mirrors.layeronline.com/linuxmint/stable/20.3/linuxmint-20.3-mate-64bit.iso</URL>
+    </Link>
+    <Link>
+        <Name>Linux Mint 20.3 - Xfce</Name>
+        <URL>https://mirrors.layeronline.com/linuxmint/stable/20.3/linuxmint-20.3-xfce-64bit.iso</URL>
+    </Link>
+	<Link>
+        <Name>Linux Mint 19.3 - Cinnamon</Name>
+        <URL>http://mirrors.gigenet.com/linuxmint/iso/stable/19.3/linuxmint-19.3-cinnamon-64bit.iso</URL>
+    </Link>
+    <Link>
+        <Name>Linux Mint 19.3 - MATE</Name>
+        <URL>http://mirrors.gigenet.com/linuxmint/iso/stable/19.3/linuxmint-19.3-mate-64bit.iso</URL>
+    </Link>
+    <Link>
+        <Name>Linux Mint 19.3 - Xfce</Name>
+        <URL>http://mirrors.gigenet.com/linuxmint/iso/stable/19.3/linuxmint-19.3-xfce-64bit.iso</URL>
+    </Link>
+	    <Link>
+        <Name>Ubuntu 18.04/LTS</Name>
+        <URL>http://releases.ubuntu.com/18.04.4/ubuntu-18.04.4-desktop-amd64.iso</URL>
+    </Link>
+    <Link>
+        <Name>Ubuntu 19.10</Name>
+        <URL>http://releases.ubuntu.com/19.10/ubuntu-19.10-desktop-amd64.iso</URL>
+    </Link>
+
+    <Link>
+        <Name>Xubuntu 18.04/LTS</Name>
+        <URL>http://cdimage.ubuntu.com/xubuntu/releases/18.04.3/release/xubuntu-18.04-desktop-amd64.iso</URL>
+    </Link>
+    <Link>
+        <Name>Xubuntu 19.10</Name>
+        <URL>http://cdimage.ubuntu.com/xubuntu/releases/19.10/release/xubuntu-19.10-desktop-amd64.iso</URL>
+    </Link>
+
+    <Link>
+        <Name>Kubuntu 18.04/LTS</Name>
+        <URL>http://cdimage.ubuntu.com/kubuntu/releases/18.04.3/release/kubuntu-18.04-desktop-amd64.iso</URL>
+    </Link>
+    <Link>
+        <Name>Kubuntu 19.10</Name>
+        <URL>http://cdimage.ubuntu.com/kubuntu/releases/19.10/release/kubuntu-19.10-desktop-amd64.iso</URL>
+    </Link>
+    <Link>
+        <Name>Lubuntu 18.04/LTS</Name>
+        <URL>http://cdimage.ubuntu.com/lubuntu/releases/18.04.3/release/lubuntu-18.04-desktop-amd64.iso</URL>
+    </Link>
+    <Link>
+        <Name>Lubuntu 19.10</Name>
+        <URL>http://cdimage.ubuntu.com/lubuntu/releases/19.10/release/lubuntu-19.10-desktop-amd64.iso</URL>
+    </Link>
+    <Link>
+        <Name>Ubuntu Budgie 18.04/LTS</Name>
+        <URL>http://cdimage.ubuntu.com/ubuntu-budgie/releases/18.04.3/release/ubuntu-budgie-18.04-desktop-amd64.iso</URL>
+    </Link>
+    <Link>
+        <Name>Ubuntu Budgie 19.10</Name>
+        <URL>http://cdimage.ubuntu.com/ubuntu-budgie/releases/19.10/release/ubuntu-budgie-19.10-desktop-amd64.iso</URL>
+    </Link>
+    <Link>
+        <Name>Ubuntu Mate 18.04/LTS</Name>
+        <URL>http://cdimage.ubuntu.com/ubuntu-mate/releases/18.04.3/release/ubuntu-mate-18.04-desktop-amd64.iso</URL>
+    </Link>
+    <Link>
+        <Name>Ubuntu Mate 19.10</Name>
+        <URL>http://cdimage.ubuntu.com/ubuntu-mate/releases/19.10/release/ubuntu-mate-19.10-desktop-amd64.iso</URL>
+    </Link>
+	
+</Distros>
