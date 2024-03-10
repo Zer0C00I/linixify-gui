@@ -22,6 +22,9 @@ struct Download {
 	std::string name;
 	std::string url;
 };
+std::string hostname, username, password, fullusername;
+int selectedIndex = -1;
+std::vector<Download> downloads;
 
 bool SysTypeCheck() {
 	std::wstring command = L"BCDEdit.exe";
@@ -383,38 +386,94 @@ bool checks() {
 	}
 	return true;
 }
-std::vector<Download> downloads;
+
+std::string GetTextFromEdit(HWND hEdit) {
+	int length = GetWindowTextLength(hEdit);
+	if (length == 0) {
+		return ""; 
+	}
+	std::vector<char> buffer(length + 1); 
+	GetWindowText(hEdit, buffer.data(), length + 1);
+	return std::string(buffer.data());
+}
+
+
 INT_PTR CALLBACK DialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
+	HWND hComboBox = GetDlgItem(hwndDlg, IDC_COMBO1);
+	HWND hContinueButton = GetDlgItem(hwndDlg, IDC_CONTINUE);
+	HWND hCheckBox = GetDlgItem(hwndDlg, IDC_CHECK1);
+	HWND hedit_username = GetDlgItem(hwndDlg, IDC_USERNAME);
+	HWND hedit_password = GetDlgItem(hwndDlg, IDC_PASSWORD);
+	HWND hedit_fullusername = GetDlgItem(hwndDlg, IDC_FULLUSER);
+	HWND hedit_hostname = GetDlgItem(hwndDlg, IDC_HOSTNAME);
+
+
+	std::regex hostnamePattern("^[a-z0-9]+(([a-z0-9-])*[a-z0-9]+)*$");
+	std::regex usernamePattern("^[a-z][-a-z0-9]*$");
+
+
 	switch (uMsg) {
-	case WM_INITDIALOG: {
-		HWND hComboBox = GetDlgItem(hwndDlg, IDC_COMBO1);
-
-		for (const auto& download : downloads) {
-			int index = SendMessage(hComboBox, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(download.name.c_str()));
-			if (index == CB_ERR) {
-				MessageBox(NULL, "Failed to add item to combo box", "Error", MB_OK);
-				return FALSE;
+		case WM_INITDIALOG: {
+			SetWindowText(hwndDlg, "Linixify");
+			HICON hIconSmall = LoadIcon(GetModuleHandle(NULL), MAKEINTRESOURCE(IDI_ICON1));
+			SendMessage(hwndDlg, WM_SETICON, ICON_SMALL, (LPARAM)hIconSmall); 
+			for (const auto& download : downloads) {
+				int index = SendMessage(hComboBox, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(download.name.c_str()));
+				if (index == CB_ERR) {
+					MessageBox(NULL, "Failed to add item to combo box", "Error", MB_OK);
+					return FALSE;
+				}
 			}
-		}
-		SendMessage(hComboBox, CB_SETCURSEL, 1, 0);
-		return TRUE;
-	}
-	case WM_COMMAND:
-		switch (LOWORD(wParam))
-		{
-		case IDQUIT:
-			EndDialog(hwndDlg, LOWORD(wParam));
-			return TRUE;
-		case IDCANCEL:
-			EndDialog(hwndDlg, LOWORD(wParam));
+			SendMessage(hComboBox, CB_SETCURSEL, 1, 0);
 			return TRUE;
 		}
-		break;
+		case WM_COMMAND: {
+			switch (LOWORD(wParam)) {
+				case IDQUIT: {
+					EndDialog(hwndDlg, LOWORD(wParam));
+					exit(-1);
+				}
+				case IDC_CONTINUE: {
+					username = GetTextFromEdit(hedit_username);
+					password = GetTextFromEdit(hedit_password);
+					fullusername = GetTextFromEdit(hedit_fullusername);
+					hostname = GetTextFromEdit(hedit_hostname);
 
-	case WM_CLOSE:
-		EndDialog(hwndDlg, 0);
-		return TRUE;
+					if (username.empty() || password.empty() || fullusername.empty() || hostname.empty()) {
+						MessageBox(NULL, "At least one field is empty. Please fill in all fields.", "Error", MB_OK | MB_ICONERROR);
+						break;
+					}
+					std::cout << "Hostname: " << hostname << std::endl;
+					if (!std::regex_match(hostname, hostnamePattern)) {
+						MessageBox(NULL, "Invalid hostname. Please enter a valid hostname.", "Error", MB_OK | MB_ICONERROR);
+						break;
+					}
+					if (!std::regex_match(username, usernamePattern)) {
+						MessageBox(NULL, "Invalid username. Please enter a valid username.", "Error", MB_OK | MB_ICONERROR);
+						break;
+					}
+					EndDialog(hwndDlg, LOWORD(wParam));
+					break;
+				}
+				case IDC_BUTTON1: {
+					selectedIndex = SendMessage(hComboBox, CB_GETCURSEL, 0, 0);
+					std::string message = "Selected index: " + std::to_string(selectedIndex);
+					MessageBox(NULL, message.c_str(), "Selected Index", MB_OK | MB_ICONINFORMATION);
+					return TRUE;
+				}
+				case IDC_CHECK1: {
+					BOOL isChecked = SendMessage(hCheckBox, BM_GETCHECK, 0, 0);
+					EnableWindow(hContinueButton, isChecked == BST_CHECKED);
+					return TRUE;
+				}
+			}
+			break;
+	}
+		case WM_CLOSE: {
+			EndDialog(hwndDlg, 0);
+			exit(-1);
+		}
 	}
 
 	return FALSE;
@@ -426,8 +485,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 		exit(-1);
 	}*/
 	bool uefi = false;
-	std::string hostname, username, password, fullusername;
-	//std::vector<Download> downloads;
+	
+
 	std::string disktype = GetTypeDiskDevice();
 	std::string linuxlocalecode = formatWindowsCode("locale");
 	std::string languagecode = formatWindowsCode("lang");
@@ -440,6 +499,9 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 		return -1;
 	}
 	DialogBox(hInstance, MAKEINTRESOURCE(IDD_DIALOG1), NULL, DialogProc);
+	//std::string message = "Selected index: " + std::to_string(selectedIndex);
+	//MessageBox(NULL, username.c_str(), "Selected Index", MB_OK | MB_ICONINFORMATION);
+	std::string isoname = extractFilename(downloads[selectedIndex].url);
 
 	return 0;
 }
