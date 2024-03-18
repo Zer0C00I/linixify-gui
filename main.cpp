@@ -16,15 +16,35 @@
 #include "SystemFunctions.hpp"
 #include <comdef.h>
 #include <Wbemidl.h>
+#include <thread>
+#include <condition_variable>
+#include <mutex>
+#include <atomic>
+
 // Dialog procedure
 
 struct Download {
 	std::string name;
 	std::string url;
 };
+
+bool SysTypeCheck();
+std::wstring GetDownloadsFolderPath();
+std::atomic<bool> downloadComplete(false);
+std::condition_variable cv;
+std::mutex mtx;
+
 std::string hostname, username, password, fullusername;
 int selectedIndex = -1;
 std::vector<Download> downloads;
+std::string disktype = GetTypeDiskDevice();
+std::string linuxlocalecode = formatWindowsCode("locale");
+std::string languagecode = formatWindowsCode("lang");
+std::string countrycode = formatWindowsCode("country");
+std::wstring timezone = getLinuxTimeZone();
+//turnOffHibernationAndFastStart();
+bool uefi = SysTypeCheck();
+std::wstring downloadsPath = GetDownloadsFolderPath();
 
 bool SysTypeCheck() {
 	std::wstring command = L"BCDEdit.exe";
@@ -36,18 +56,32 @@ bool SysTypeCheck() {
 	return containsUEFI;
 }
 
-std::string extractFilename(const std::string& link) {
-	size_t found = link.find_last_of("/\\");
-	if (found != std::string::npos) {
-		std::string filename = link.substr(found + 1);
+std::string extractFilename(std::string link) {
+	try {
+		size_t found = link.find_last_of("/\\");
+		if (found != std::string::npos) {
+			std::string filename = link.substr(found + 1);
 
-		size_t dotPos = filename.find_last_of(".");
-		if (dotPos != std::string::npos) {
-			return filename.substr(0, dotPos);
+			size_t dotPos = filename.find_last_of(".");
+			if (dotPos != std::string::npos) {
+				return filename.substr(0, dotPos);
+			}
+			throw std::runtime_error("No extension found in filename.");
 		}
-		return filename;
+		throw std::runtime_error("No path separator found in link.");
 	}
-	return "";
+	catch (const std::exception& e) {
+		// Display error message box
+		MessageBox(NULL, e.what(), "Error", MB_OK | MB_ICONERROR);
+		// Stop program execution
+		exit(EXIT_FAILURE);
+	}
+	catch (...) {
+		// Display unknown error message box
+		MessageBoxA(NULL, "Unknown error occurred while extracting filename.", "Error", MB_OK | MB_ICONERROR);
+		// Stop program execution
+		exit(EXIT_FAILURE);
+	}
 }
 
 std::wstring GetDownloadsFolderPath() {
@@ -256,7 +290,7 @@ int ExpandPreseed(bool uefi, std::string username, std::string password, std::st
 			replacePlaceholder(preseedContent, "$custombootflag3", "d-i partman/confirm boolean true");
 			replacePlaceholder(preseedContent, "$custombootflag4", "d-i partman/confirm_nooverwrite boolean true");
 		}
-		if (userInstallType == 2) {
+		/*if (userInstallType == 2) {
 			replacePlaceholder(preseedContent, "$dualbootflag", "d-i partman-auto/init_automatically_partition select biggest_free");
 			replacePlaceholder(preseedContent, "$fullbootflag1", "");
 			replacePlaceholder(preseedContent, "$fullbootflag2", "");
@@ -273,7 +307,7 @@ int ExpandPreseed(bool uefi, std::string username, std::string password, std::st
 			replacePlaceholder(preseedContent, "$custombootflag2", "d-i partman / choose_partition select finish");
 			replacePlaceholder(preseedContent, "$custombootflag3", "d-i partman / choose_partition select finish");
 			replacePlaceholder(preseedContent, "$custombootflag4", "d-i partman/confirm_nooverwrite boolean true");
-		}
+		}*/
 
 		replacePlaceholder(preseedContent, "$fullname", fullName);
 		replacePlaceholder(preseedContent, "$username", username);
@@ -317,11 +351,11 @@ int ExpandPreseed(bool uefi, std::string username, std::string password, std::st
 			replacePlaceholder(preseedContent, "$fullbootflag1", "d-i partman-auto/init_automatically_partition select Guided - use entire disk");
 			replacePlaceholder(preseedContent, "$fullbootflag2", "d-i partman-auto/method string regular");
 			replacePlaceholder(preseedContent, "$custombootflag1", "d-i partman-partitioning/confirm_write_new_label boolean true");
-			replacePlaceholder(preseedContent, "$custombootflag2", "d-i partman / choose_partition select finish");
+			replacePlaceholder(preseedContent, "$custombootflag2", "d-i partman /choose_partition select finish");
 			replacePlaceholder(preseedContent, "$custombootflag3", "d-i partman/confirm boolean true");
 			replacePlaceholder(preseedContent, "$custombootflag4", "d-i partman/confirm_nooverwrite boolean true");
 		}
-		if (userInstallType == 2) {
+		/*if (userInstallType == 2) {
 			replacePlaceholder(preseedContent, "$dualbootflag", "d-i partman-auto/init_automatically_partition select biggest_free");
 			replacePlaceholder(preseedContent, "$fullbootflag1", "");
 			replacePlaceholder(preseedContent, "$fullbootflag2", "");
@@ -338,7 +372,7 @@ int ExpandPreseed(bool uefi, std::string username, std::string password, std::st
 			replacePlaceholder(preseedContent, "$custombootflag2", "d-i partman / choose_partition select finish");
 			replacePlaceholder(preseedContent, "$custombootflag3", "d-i partman / choose_partition select finish");
 			replacePlaceholder(preseedContent, "$custombootflag4", "d-i partman/confirm_nooverwrite boolean true");
-		}
+		}*/
 
 		replacePlaceholder(preseedContent, "$fullname", fullName);
 		replacePlaceholder(preseedContent, "$username", username);
@@ -369,19 +403,19 @@ int ExpandPreseed(bool uefi, std::string username, std::string password, std::st
 
 bool checks() {
 	if (!isCharging()) {
-		std::cout << "It is too risky to use Linixify while on battery." << std::endl;
+		MessageBox(NULL, "It is too risky to use Linixify while on battery.", "Error", MB_OK | MB_ICONERROR);
 		return false;
 	}
 	if (!IsUserAnAdmin()) {
-		std::cout << "Must be an Administrator to run Linixify" << std::endl;
+		MessageBox(NULL, "Must be an Administrator to run Linixify", "Error", MB_OK | MB_ICONERROR);
 		return false;
 	}
 	if (!isCpuX64Supported()) {
-		std::cout << "The CPU architecture does not support x64 (64-bit)." << std::endl;
+		MessageBox(NULL, "The CPU architecture does not support x64 (64-bit).", "Error", MB_OK | MB_ICONERROR);
 		return false;
 	}
 	if (isWindowsUpdateRebootPending()) {
-		std::cout << "A Windows Update is in progress. You should quit and try again later." << std::endl;
+		MessageBox(NULL, "A Windows Update is in progress. You should quit and try again later.", "Error", MB_OK | MB_ICONERROR);
 		return false;
 	}
 	return true;
@@ -390,15 +424,14 @@ bool checks() {
 std::string GetTextFromEdit(HWND hEdit) {
 	int length = GetWindowTextLength(hEdit);
 	if (length == 0) {
-		return ""; 
+		return "";
 	}
-	std::vector<char> buffer(length + 1); 
+	std::vector<char> buffer(length + 1);
 	GetWindowText(hEdit, buffer.data(), length + 1);
 	return std::string(buffer.data());
 }
 
-
-INT_PTR CALLBACK DialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
+INT_PTR CALLBACK DialogProc1(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
 	HWND hComboBox = GetDlgItem(hwndDlg, IDC_COMBO1);
 	HWND hContinueButton = GetDlgItem(hwndDlg, IDC_CONTINUE);
@@ -407,101 +440,122 @@ INT_PTR CALLBACK DialogProc(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lPara
 	HWND hedit_password = GetDlgItem(hwndDlg, IDC_PASSWORD);
 	HWND hedit_fullusername = GetDlgItem(hwndDlg, IDC_FULLUSER);
 	HWND hedit_hostname = GetDlgItem(hwndDlg, IDC_HOSTNAME);
-
+	HWND hstatic_systype = GetDlgItem(hwndDlg, IDC_STATIC_SysType);
 
 	std::regex hostnamePattern("^[a-z0-9]+(([a-z0-9-])*[a-z0-9]+)*$");
 	std::regex usernamePattern("^[a-z][-a-z0-9]*$");
 
-
 	switch (uMsg) {
-		case WM_INITDIALOG: {
-			SetWindowText(hwndDlg, "Linixify");
-			HICON hIconSmall = LoadIcon(GetModuleHandle(NULL), MAKEINTRESOURCE(IDI_ICON1));
-			SendMessage(hwndDlg, WM_SETICON, ICON_SMALL, (LPARAM)hIconSmall); 
-			for (const auto& download : downloads) {
-				int index = SendMessage(hComboBox, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(download.name.c_str()));
-				if (index == CB_ERR) {
-					MessageBox(NULL, "Failed to add item to combo box", "Error", MB_OK);
-					return FALSE;
-				}
+	case WM_INITDIALOG: {
+		SetWindowText(hwndDlg, "Linixify");
+		HICON hIconSmall = LoadIcon(GetModuleHandle(NULL), MAKEINTRESOURCE(IDI_ICON1));
+		SendMessage(hwndDlg, WM_SETICON, ICON_SMALL, (LPARAM)hIconSmall);
+		const char* text = uefi ? "UEFI" : "BIOS";
+		SetWindowText(hstatic_systype, text);
+		for (const auto& download : downloads) {
+			int index = SendMessage(hComboBox, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(download.name.c_str()));
+			if (index == CB_ERR) {
+				MessageBox(NULL, "Failed to add item to combo box", "Error", MB_OK);
+				return FALSE;
 			}
-			SendMessage(hComboBox, CB_SETCURSEL, 1, 0);
-			return TRUE;
 		}
-		case WM_COMMAND: {
-			switch (LOWORD(wParam)) {
-				case IDQUIT: {
-					EndDialog(hwndDlg, LOWORD(wParam));
-					exit(-1);
-				}
-				case IDC_CONTINUE: {
-					username = GetTextFromEdit(hedit_username);
-					password = GetTextFromEdit(hedit_password);
-					fullusername = GetTextFromEdit(hedit_fullusername);
-					hostname = GetTextFromEdit(hedit_hostname);
-
-					if (username.empty() || password.empty() || fullusername.empty() || hostname.empty()) {
-						MessageBox(NULL, "At least one field is empty. Please fill in all fields.", "Error", MB_OK | MB_ICONERROR);
-						break;
-					}
-					std::cout << "Hostname: " << hostname << std::endl;
-					if (!std::regex_match(hostname, hostnamePattern)) {
-						MessageBox(NULL, "Invalid hostname. Please enter a valid hostname.", "Error", MB_OK | MB_ICONERROR);
-						break;
-					}
-					if (!std::regex_match(username, usernamePattern)) {
-						MessageBox(NULL, "Invalid username. Please enter a valid username.", "Error", MB_OK | MB_ICONERROR);
-						break;
-					}
-					EndDialog(hwndDlg, LOWORD(wParam));
-					break;
-				}
-				case IDC_BUTTON1: {
-					selectedIndex = SendMessage(hComboBox, CB_GETCURSEL, 0, 0);
-					std::string message = "Selected index: " + std::to_string(selectedIndex);
-					MessageBox(NULL, message.c_str(), "Selected Index", MB_OK | MB_ICONINFORMATION);
-					return TRUE;
-				}
-				case IDC_CHECK1: {
-					BOOL isChecked = SendMessage(hCheckBox, BM_GETCHECK, 0, 0);
-					EnableWindow(hContinueButton, isChecked == BST_CHECKED);
-					return TRUE;
-				}
-			}
-			break;
+		SendMessage(hComboBox, CB_SETCURSEL, 1, 0);
+		return TRUE;
 	}
-		case WM_CLOSE: {
-			EndDialog(hwndDlg, 0);
+	case WM_COMMAND: {
+		switch (LOWORD(wParam)) {
+		case IDQUIT: {
+			EndDialog(hwndDlg, LOWORD(wParam));
 			exit(-1);
 		}
+		case IDC_CONTINUE: {
+			username = GetTextFromEdit(hedit_username);
+			password = GetTextFromEdit(hedit_password);
+			fullusername = GetTextFromEdit(hedit_fullusername);
+			hostname = GetTextFromEdit(hedit_hostname);
+			selectedIndex = SendMessage(hComboBox, CB_GETCURSEL, 0, 0);
+
+			if (username.empty() || password.empty() || fullusername.empty() || hostname.empty()) {
+				MessageBox(NULL, "At least one field is empty. Please fill in all fields.", "Error", MB_OK | MB_ICONERROR);
+				break;
+			}
+			std::cout << "Hostname: " << hostname << std::endl;
+			if (!std::regex_match(hostname, hostnamePattern)) {
+				MessageBox(NULL, "Invalid hostname. Please enter a valid hostname.", "Error", MB_OK | MB_ICONERROR);
+				break;
+			}
+			if (!std::regex_match(username, usernamePattern)) {
+				MessageBox(NULL, "Invalid username. Please enter a valid username.", "Error", MB_OK | MB_ICONERROR);
+				break;
+			}
+			EndDialog(hwndDlg, LOWORD(wParam));
+			return TRUE;
+		}
+		case IDC_CHECK1: {
+			BOOL isChecked = SendMessage(hCheckBox, BM_GETCHECK, 0, 0);
+			EnableWindow(hContinueButton, isChecked == BST_CHECKED);
+			return TRUE;
+		}
+		}
+		break;
+	}
+	case WM_CLOSE: {
+		EndDialog(hwndDlg, 0);
+		exit(-1);
+	}
 	}
 
 	return FALSE;
 }
 
+void installation(HWND hprogress1, HWND hprogress2) {
+	std::string isoname = extractFilename(downloads[selectedIndex].url);
+	download(downloads[selectedIndex].url, isoname, downloadsPath, L".iso", "verbose", hprogress1);
+	installGrub(uefi, downloadsPath, isoname);
+	SendMessage(hprogress2, PBM_SETPOS, 50, 0);
+	ExpandPreseed(uefi, username, password, fullusername, hostname, disktype, linuxlocalecode, languagecode, countrycode, timezone, 1);
+	SendMessage(hprogress2, PBM_SETPOS, 100, 0);
+	PostMessage(GetParent(hprogress1), WM_USER + 1, 0, 0);
+}
+
+INT_PTR CALLBACK DialogProc2(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+	switch (uMsg) {
+	case WM_INITDIALOG: {
+		HWND hprogress1 = GetDlgItem(hwndDlg, IDC_PROGRESS1);
+		HWND hprogress2 = GetDlgItem(hwndDlg, IDC_PROGRESS2);
+
+		SetWindowText(hwndDlg, "Linixify");
+		HICON hIconSmall = LoadIcon(GetModuleHandle(NULL), MAKEINTRESOURCE(IDI_ICON1));
+
+		
+		std::thread installation_thread(installation, hprogress1, hprogress2);
+		installation_thread.detach();
+
+		return TRUE;
+	}
+	case WM_USER + 1:
+		HWND hwndStatic = GetDlgItem(hwndDlg, IDC_STATIC4);
+		ShowWindow(hwndStatic, SW_SHOW);
+		RebootComputer();
+		return TRUE;
+	}
+	return FALSE;
+}
+
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
-	/*if (!checks()) {
+	if (!checks()) {
 		exit(-1);
-	}*/
-	bool uefi = false;
-	
+	}
 
-	std::string disktype = GetTypeDiskDevice();
-	std::string linuxlocalecode = formatWindowsCode("locale");
-	std::string languagecode = formatWindowsCode("lang");
-	std::string countrycode = formatWindowsCode("country");
-	std::wstring timezone = getLinuxTimeZone();
-	//turnOffHibernationAndFastStart();
-	uefi = SysTypeCheck();
-	std::wstring downloadsPath = GetDownloadsFolderPath();
 	if (!parse(downloads)) {
 		return -1;
 	}
-	DialogBox(hInstance, MAKEINTRESOURCE(IDD_DIALOG1), NULL, DialogProc);
-	//std::string message = "Selected index: " + std::to_string(selectedIndex);
-	//MessageBox(NULL, username.c_str(), "Selected Index", MB_OK | MB_ICONINFORMATION);
-	std::string isoname = extractFilename(downloads[selectedIndex].url);
+	DialogBox(hInstance, MAKEINTRESOURCE(IDD_DIALOG1), NULL, DialogProc1);
+	
+
+	DialogBox(hInstance, MAKEINTRESOURCE(IDD_DIALOG2), NULL, DialogProc2);
+	
 
 	return 0;
 }

@@ -11,7 +11,14 @@
 #include <regex>
 #include <comutil.h>
 #include <WbemCli.h>
+#include <thread>
+#include <atomic>
 #pragma comment(lib, "wbemuuid.lib")
+
+
+extern std::atomic<bool> downloadComplete;
+
+
 
 void GetSystemType() {
 	HMODULE kernel32 = LoadLibraryW(L"kernel32.dll");
@@ -382,48 +389,16 @@ bool moveFile(const std::string& source, const std::string& destination) {
 	return true;
 }
 
-int progress_bar(void* bar, double t, double d) {
-	int nb_bar = 0;
-	double last_progress = 0.0;
-	double progress_bar_adv = 0.0;
+int progress_callback(void* clientp, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultotal, curl_off_t ulnow) {
+	HWND hProgressBar = static_cast<HWND>(clientp);
 
-	if (last_progress != round(d / t * 100))
-	{
-		nb_bar = 25;
-		progress_bar_adv = round(d / t * nb_bar);
+	double progress = (dlnow > 0) ? (double)dlnow / (double)dltotal * 100.0 : 0.0;
+	SendMessage(hProgressBar, PBM_SETPOS, (WPARAM)progress, 0);
 
-		std::cout << "\r ";
-
-		std::cout << " Progress : [ ";
-
-		if (round(d / t * 100) < 10)
-		{
-			std::cout << "0" << round(d / t * 100) << " %]";
-		}
-		else
-		{
-			std::cout << round(d / t * 100) << " %] ";
-		}
-
-		std::cout << " [";
-
-		for (int i = 0; i <= progress_bar_adv; i++)
-		{
-			std::cout << "#";
-		}
-
-		for (int i = 0; i < nb_bar - progress_bar_adv; i++)
-		{
-			std::cout << ".";
-		}
-
-		std::cout << "]";
-		last_progress = round(d / t * 100);
-	}
 	return 0;
 }
 
-void download(const std::string& url, const std::string& name, std::wstring filePath, std::wstring extension, std::string verbose = "") {
+void download(const std::string& url, const std::string& name, std::wstring filePath, std::wstring extension,std::string verbose = "", HWND hProgressBar=nullptr) {
 	CURL* curl;
 	FILE* fp;
 	CURLcode res;
@@ -434,7 +409,7 @@ void download(const std::string& url, const std::string& name, std::wstring file
 	if (curl) {
 		std::string filePathStr(curlfilePath.begin(), curlfilePath.end());
 		fp = fopen(filePathStr.c_str(), "wb");
-		curl_easy_setopt(curl, CURLOPT_URL, url);
+		curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
 		curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, NULL);
 		curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
 		curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
@@ -443,27 +418,29 @@ void download(const std::string& url, const std::string& name, std::wstring file
 
 		if (verbose == "verbose") {
 			curl_easy_setopt(curl, CURLOPT_NOPROGRESS, FALSE);
-			curl_easy_setopt(curl, CURLOPT_PROGRESSFUNCTION, progress_bar);
-			std::cout << " Start download" << std::endl << std::endl;
+			curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, progress_callback);
+			curl_easy_setopt(curl, CURLOPT_XFERINFODATA, hProgressBar);
+			std::cout << "Start download" << std::endl;
 		}
 
 		curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
 		res = curl_easy_perform(curl);
 
 		if (verbose == "verbose") {
-			if (res == CURLE_OK)
-			{
-				std::cout << std::endl << std::endl << " The file was downloaded successfully" << std::endl;
+			if (res == CURLE_OK) {
+				//std::cout << "Download completed successfully" << std::endl;
+				downloadComplete = true;
+				
 			}
-			else
-			{
-				std::cout << std::endl << std::endl << " Error" << std::endl;
+			else {
+				std::cout << "Error during download" << std::endl;
 			}
 		}
 
 		fclose(fp);
 		curl_easy_cleanup(curl);
 	}
+	
 }
 
 std::wstring GetProgramDataPath() {
