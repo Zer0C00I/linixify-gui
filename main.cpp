@@ -17,23 +17,15 @@
 #include <comdef.h>
 #include <Wbemidl.h>
 #include <thread>
-#include <condition_variable>
-#include <mutex>
-#include <atomic>
 
-// Dialog procedure
+//prototype of function
+bool SysTypeCheck();
 
 struct Download {
 	std::string name;
 	std::string url;
 };
-
-bool SysTypeCheck();
 std::wstring GetDownloadsFolderPath();
-std::atomic<bool> downloadComplete(false);
-std::condition_variable cv;
-std::mutex mtx;
-
 std::string hostname, username, password, fullusername;
 int selectedIndex = -1;
 std::vector<Download> downloads;
@@ -42,7 +34,6 @@ std::string linuxlocalecode = formatWindowsCode("locale");
 std::string languagecode = formatWindowsCode("lang");
 std::string countrycode = formatWindowsCode("country");
 std::wstring timezone = getLinuxTimeZone();
-//turnOffHibernationAndFastStart();
 bool uefi = SysTypeCheck();
 std::wstring downloadsPath = GetDownloadsFolderPath();
 
@@ -71,15 +62,15 @@ std::string extractFilename(std::string link) {
 		throw std::runtime_error("No path separator found in link.");
 	}
 	catch (const std::exception& e) {
-		// Display error message box
+		
 		MessageBox(NULL, e.what(), "Error", MB_OK | MB_ICONERROR);
-		// Stop program execution
+	
 		exit(EXIT_FAILURE);
 	}
 	catch (...) {
-		// Display unknown error message box
+		
 		MessageBoxA(NULL, "Unknown error occurred while extracting filename.", "Error", MB_OK | MB_ICONERROR);
-		// Stop program execution
+		
 		exit(EXIT_FAILURE);
 	}
 }
@@ -547,7 +538,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 	if (!checks()) {
 		exit(-1);
 	}
-
+	turnOffHibernationAndFastStart();
 	if (!parse(downloads)) {
 		return -1;
 	}

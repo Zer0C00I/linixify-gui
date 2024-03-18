@@ -11,13 +11,7 @@
 #include <regex>
 #include <comutil.h>
 #include <WbemCli.h>
-#include <thread>
-#include <atomic>
 #pragma comment(lib, "wbemuuid.lib")
-
-
-extern std::atomic<bool> downloadComplete;
-
 
 
 void GetSystemType() {
@@ -428,8 +422,7 @@ void download(const std::string& url, const std::string& name, std::wstring file
 
 		if (verbose == "verbose") {
 			if (res == CURLE_OK) {
-				//std::cout << "Download completed successfully" << std::endl;
-				downloadComplete = true;
+				std::cout << "Download completed successfully" << std::endl;
 				
 			}
 			else {
