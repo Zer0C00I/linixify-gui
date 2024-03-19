@@ -277,7 +277,7 @@ int ExpandPreseed(bool uefi, std::string username, std::string password, std::st
 			replacePlaceholder(preseedContent, "$fullbootflag1", "d-i partman-auto/init_automatically_partition select Guided - use entire disk");
 			replacePlaceholder(preseedContent, "$fullbootflag2", "d-i partman-auto/method string regular");
 			replacePlaceholder(preseedContent, "$custombootflag1", "d-i partman-partitioning/confirm_write_new_label boolean true");
-			replacePlaceholder(preseedContent, "$custombootflag2", "d-i partman / choose_partition select finish");
+			replacePlaceholder(preseedContent, "$custombootflag2", "d-i partman/choose_partition select finish");
 			replacePlaceholder(preseedContent, "$custombootflag3", "d-i partman/confirm boolean true");
 			replacePlaceholder(preseedContent, "$custombootflag4", "d-i partman/confirm_nooverwrite boolean true");
 		}
@@ -342,7 +342,7 @@ int ExpandPreseed(bool uefi, std::string username, std::string password, std::st
 			replacePlaceholder(preseedContent, "$fullbootflag1", "d-i partman-auto/init_automatically_partition select Guided - use entire disk");
 			replacePlaceholder(preseedContent, "$fullbootflag2", "d-i partman-auto/method string regular");
 			replacePlaceholder(preseedContent, "$custombootflag1", "d-i partman-partitioning/confirm_write_new_label boolean true");
-			replacePlaceholder(preseedContent, "$custombootflag2", "d-i partman /choose_partition select finish");
+			replacePlaceholder(preseedContent, "$custombootflag2", "d-i partman/choose_partition select finish");
 			replacePlaceholder(preseedContent, "$custombootflag3", "d-i partman/confirm boolean true");
 			replacePlaceholder(preseedContent, "$custombootflag4", "d-i partman/confirm_nooverwrite boolean true");
 		}
@@ -543,10 +543,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 		return -1;
 	}
 	DialogBox(hInstance, MAKEINTRESOURCE(IDD_DIALOG1), NULL, DialogProc1);
-	
-
 	DialogBox(hInstance, MAKEINTRESOURCE(IDD_DIALOG2), NULL, DialogProc2);
-	
-
 	return 0;
 }
