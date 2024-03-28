@@ -11,7 +11,26 @@
 #include <regex>
 #include <comutil.h>
 #include <WbemCli.h>
+#include <WinInet.h>
+#include <iomanip>
 #pragma comment(lib, "wbemuuid.lib")
+#pragma comment(lib,"Wininet.lib")
+
+void logMessage(const std::string& message) {
+	std::ofstream logfile("logfile.txt", std::ios::app);
+	if (logfile.is_open()) {
+		std::time_t now = std::time(nullptr);
+		struct tm timeinfo;
+		localtime_s(&timeinfo, &now);
+		char timestamp[20];
+		std::strftime(timestamp, sizeof(timestamp), "[%Y-%m-%d %H:%M:%S] ", &timeinfo);
+		logfile << std::put_time(&timeinfo, "[%Y-%m-%d %H:%M:%S] ") << message << std::endl;
+		logfile.close();
+	}
+	else {
+		std::cerr << "Error: Failed to open log file for writing." << std::endl;
+	}
+}
 
 
 void GetSystemType() {
@@ -392,17 +411,43 @@ int progress_callback(void* clientp, curl_off_t dltotal, curl_off_t dlnow, curl_
 	return 0;
 }
 
-void download(const std::string& url, const std::string& name, std::wstring filePath, std::wstring extension,std::string verbose = "", HWND hProgressBar=nullptr) {
-	CURL* curl;
-	FILE* fp;
-	CURLcode res;
+void DownloadDirectoryCheck(const std::wstring& directory) {
+	struct _stat info;
+	if (_wstat(directory.c_str(), &info) != 0) {
+		// Directory does not exist, create it
+		if (_wmkdir(directory.c_str()) != 0) {
+			throw std::runtime_error("Failed to create directory.");
+		}
+		logMessage("Directory created: " + std::string(directory.begin(), directory.end()));
+	}
+	else if (!(info.st_mode & S_IFDIR)) {
+		// Path exists but is not a directory
+		throw std::runtime_error("A file with the same name as the desired directory already exists.");
+	}
+}
 
-	std::wstring curlfilePath = filePath + L"\\" + std::wstring(name.begin(), name.end()) + extension;
+void download(const std::string& url, const std::string& name, std::wstring filePath, std::wstring extension, std::string verbose = "", HWND hProgressBar = nullptr) {
+	try {
+		CURL* curl;
+		FILE* fp;
+		CURLcode res;
 
-	curl = curl_easy_init();
-	if (curl) {
-		std::string filePathStr(curlfilePath.begin(), curlfilePath.end());
-		fp = fopen(filePathStr.c_str(), "wb");
+		std::wstring curlfilePath = filePath + L"\\" + std::wstring(name.begin(), name.end()) + extension;
+
+		logMessage("Starting download from URL: " + url);
+
+		curl = curl_easy_init();
+		if (!curl) {
+			throw std::runtime_error("Failed to initialize CURL.");
+		}
+
+		DownloadDirectoryCheck(filePath.c_str());
+
+		fp = _wfopen(curlfilePath.c_str(), L"wb");
+		if (!fp) {
+			throw std::runtime_error("Failed to open file for writing.");
+		}
+
 		curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
 		curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, NULL);
 		curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
@@ -414,26 +459,29 @@ void download(const std::string& url, const std::string& name, std::wstring file
 			curl_easy_setopt(curl, CURLOPT_NOPROGRESS, FALSE);
 			curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, progress_callback);
 			curl_easy_setopt(curl, CURLOPT_XFERINFODATA, hProgressBar);
-			std::cout << "Start download" << std::endl;
+			logMessage("Verbose mode enabled for download.");
 		}
 
 		curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
 		res = curl_easy_perform(curl);
 
-		if (verbose == "verbose") {
-			if (res == CURLE_OK) {
-				std::cout << "Download completed successfully" << std::endl;
-				
-			}
-			else {
-				std::cout << "Error during download" << std::endl;
-			}
+		if (res != CURLE_OK) {
+			throw std::runtime_error("Error during download: " + std::string(curl_easy_strerror(res)));
 		}
+
+		logMessage("Download completed successfully.");
 
 		fclose(fp);
 		curl_easy_cleanup(curl);
 	}
-	
+	catch (const std::exception& e) {
+		logMessage("Error during download: " + std::string(e.what()));
+		MessageBox(NULL, e.what(), "Error", MB_OK | MB_ICONERROR);
+	}
+	catch (...) {
+		logMessage("Unknown error occurred during download.");
+		MessageBox(NULL, "An unknown error occurred during download", "Error", MB_OK | MB_ICONERROR);
+	}
 }
 
 std::wstring GetProgramDataPath() {
@@ -453,6 +501,28 @@ std::wstring GetProgramDataPath() {
 		return L"";
 	}
 }
+
+//std::wstring GetDownloadsFolderPath() {
+//	PWSTR path = nullptr;
+//	std::wstring downloadsPath;
+//
+//	// Use SHGetKnownFolderPath for Vista and newer OS
+//	HRESULT hr = SHGetKnownFolderPath(FOLDERID_Downloads, 0, NULL, &path);
+//	if (SUCCEEDED(hr)) {
+//		downloadsPath = path;
+//		CoTaskMemFree(path);
+//	}
+//	else {
+//		// Fallback to SHGetFolderPathW for older OS like XP
+//		WCHAR szPath[MAX_PATH];
+//		if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, 0, szPath))) {
+//			downloadsPath = szPath;
+//			downloadsPath += L"\\Downloads";
+//		}
+//	}
+//
+//	return downloadsPath;
+//}
 
 bool isValidHostname(const std::string& hostname) {
 	std::regex pattern("^[a-z0-9]+(([a-z0-9-])*[a-z0-9]+)*$");
@@ -490,6 +560,13 @@ bool isCharging() {
 		std::cerr << "Error in retrieving power status." << std::endl;
 		return false;
 	}
+}
+
+bool hasInternetAccess() {
+	DWORD flags = 0;
+	bool connected = InternetGetConnectedState(&flags, 0);
+
+	return connected && !(flags & INTERNET_CONNECTION_OFFLINE);
 }
 
 bool isSecureBoot() {
@@ -583,6 +660,7 @@ void replacePlaceholder(std::string& content, const std::string& placeholder, co
 		pos = content.find(placeholder);
 	}
 }
+
 //archive handling
 static int copy_data(struct archive* ar, struct archive* aw) {
 	int r;
@@ -677,6 +755,10 @@ std::wstring getWindowsCountryCode() {
 }
 
 std::wstring getLinuxTimeZone() {
+	if (!hasInternetAccess) {
+		MessageBox(NULL, "No Internet acess.", "Error", MB_OK | MB_ICONERROR);
+		exit(-1);
+	}
 	std::string url = "https://raw.githubusercontent.com/unicode-org/cldr/master/common/supplemental/windowsZones.xml";
 	std::string TempPath = (std::getenv("TEMP"));
 	std::wstring path(TempPath.begin(), TempPath.end());

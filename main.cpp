@@ -9,7 +9,7 @@
 #include <string>
 #include <wininet.h>
 #include <sstream>
-#include <shlobj.h>
+#include <ShlObj.h>
 #include <Wbemidl.h>
 #include <Shlwapi.h>
 #include <curl/curl.h>
@@ -25,7 +25,7 @@ struct Download {
 	std::string name;
 	std::string url;
 };
-std::wstring GetDownloadsFolderPath();
+
 std::string hostname, username, password, fullusername;
 int selectedIndex = -1;
 std::vector<Download> downloads;
@@ -35,7 +35,7 @@ std::string languagecode = formatWindowsCode("lang");
 std::string countrycode = formatWindowsCode("country");
 std::wstring timezone = getLinuxTimeZone();
 bool uefi = SysTypeCheck();
-std::wstring downloadsPath = GetDownloadsFolderPath();
+std::wstring downloadsPath = GetProgramDataPath() + L"\\linixify";
 
 bool SysTypeCheck() {
 	std::wstring command = L"BCDEdit.exe";
@@ -75,37 +75,7 @@ std::string extractFilename(std::string link) {
 	}
 }
 
-std::wstring GetDownloadsFolderPath() {
-	PWSTR path = nullptr;
-	std::wstring downloadsPath;
 
-	HMODULE shell32 = LoadLibrary(TEXT("shell32.dll"));
-	//win vista and newer method to get path
-	if (shell32 != nullptr) {
-		auto pSHGetKnownFolderPath = reinterpret_cast<HRESULT(WINAPI*)(REFKNOWNFOLDERID, DWORD, HANDLE, PWSTR*)>(
-			GetProcAddress(shell32, "SHGetKnownFolderPath"));
-
-		if (pSHGetKnownFolderPath != nullptr) {
-			// SHGetKnownFolderPath is available
-			if (pSHGetKnownFolderPath(FOLDERID_Downloads, 0, NULL, &path) == S_OK) {
-				downloadsPath = path;
-				CoTaskMemFree(path);
-			}
-		}
-
-		FreeLibrary(shell32);
-	}
-
-	//win xp get path to downloads
-	WCHAR szPath[MAX_PATH];
-	if (SUCCEEDED(SHGetFolderPathW(NULL, CSIDL_PROFILE, NULL, 0, szPath))) {
-		downloadsPath = szPath;
-		downloadsPath += L"\\Downloads";
-		FreeLibrary(shell32);
-	}
-
-	return downloadsPath;
-}
 
 bool parse(std::vector<Download>& downloads)
 {
@@ -409,6 +379,7 @@ bool checks() {
 		MessageBox(NULL, "A Windows Update is in progress. You should quit and try again later.", "Error", MB_OK | MB_ICONERROR);
 		return false;
 	}
+	
 	return true;
 }
 
@@ -500,13 +471,36 @@ INT_PTR CALLBACK DialogProc1(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lPar
 }
 
 void installation(HWND hprogress1, HWND hprogress2) {
-	std::string isoname = extractFilename(downloads[selectedIndex].url);
-	download(downloads[selectedIndex].url, isoname, downloadsPath, L".iso", "verbose", hprogress1);
-	installGrub(uefi, downloadsPath, isoname);
-	SendMessage(hprogress2, PBM_SETPOS, 50, 0);
-	ExpandPreseed(uefi, username, password, fullusername, hostname, disktype, linuxlocalecode, languagecode, countrycode, timezone, 1);
-	SendMessage(hprogress2, PBM_SETPOS, 100, 0);
-	PostMessage(GetParent(hprogress1), WM_USER + 1, 0, 0);
+	try {
+		logMessage("Starting installation process.");
+
+		std::string isoname = extractFilename(downloads[selectedIndex].url);
+		logMessage("Starting extractFilename process.");
+		download(downloads[selectedIndex].url, isoname, downloadsPath, L".iso", "verbose", hprogress1);
+		logMessage("ISO downloaded successfully.");
+
+		installGrub(uefi, downloadsPath, isoname);
+		logMessage("GRUB installed successfully.");
+
+		SendMessage(hprogress2, PBM_SETPOS, 50, 0);
+
+		ExpandPreseed(uefi, username, password, fullusername, hostname, disktype, linuxlocalecode, languagecode, countrycode, timezone, 1);
+		logMessage("Preseed expanded successfully.");
+
+		SendMessage(hprogress2, PBM_SETPOS, 100, 0);
+
+		PostMessage(GetParent(hprogress1), WM_USER + 1, 0, 0);
+
+		logMessage("Installation process completed successfully.");
+	}
+	catch (const std::exception& e) {
+		logMessage("Error occurred during installation: " + std::string(e.what()));
+		MessageBox(NULL, e.what(), "Error", MB_OK | MB_ICONERROR);
+	}
+	catch (...) {
+		logMessage("Unknown error occurred during installation.");
+		MessageBox(NULL, "An unknown error occurred", "Error", MB_OK | MB_ICONERROR);
+	}
 }
 
 INT_PTR CALLBACK DialogProc2(HWND hwndDlg, UINT uMsg, WPARAM wParam, LPARAM lParam) {
