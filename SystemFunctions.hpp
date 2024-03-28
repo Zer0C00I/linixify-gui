@@ -755,8 +755,8 @@ std::wstring getWindowsCountryCode() {
 }
 
 std::wstring getLinuxTimeZone() {
-	if (hasInternetAccess) {
-		MessageBox(NULL, "No Internet access.", "Error", MB_OK | MB_ICONERROR);
+	if (!hasInternetAccess()) {
+		MessageBox(NULL, "No internet access.", "Error", MB_OK | MB_ICONERROR);
 		exit(-1);
 	}
 	std::string url = "https://raw.githubusercontent.com/unicode-org/cldr/master/common/supplemental/windowsZones.xml";
